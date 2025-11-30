@@ -1,0 +1,168 @@
+
+
+# =====================================
+# MUSIC LIBRARY MODULE
+# =====================================
+
+import json
+import os
+import time
+
+
+# -------------------------------------
+# Track Class
+# -------------------------------------
+class Track:
+    def __init__(self, title, artist, additional_artists, album, duration):
+        self.title = title
+        self.artist = artist
+        self.additional_artists = additional_artists  # list of extra artists
+        self.album = album
+        self.duration = duration  # "mm:ss"
+
+                self.total_seconds = self.to_seconds(duration)
+
+    def to_seconds(self, d):
+        minutes, seconds = d.split(":")
+        return int(minutes) * 60 + int(seconds)
+
+    def to_dict(self):
+        return {
+            "title": self.title,
+            "artist": self.artist,
+            "additional_artists": self.additional_artists,
+            "album": self.album,
+            "duration": self.duration,
+            "total_seconds": self.total_seconds
+        }
+
+       def from_dict(data):
+        return Track(
+            data["title"],
+            data["artist"],
+            data["additional_artists"],
+            data["album"],
+            data["duration"]
+        )
+
+
+# -------------------------------------
+# Music Library Class
+# -------------------------------------
+class MusicLibrary:
+    def __init__(self, filename="music_library.json"):
+        self.filename = filename
+        self.tracks = []
+        self.load_library()
+
+    # ---------------------------------
+    # Add a new track
+    # ---------------------------------
+    def add_track(self, title, artist, additional_artists, album, duration):
+        new_track = Track(title, artist, additional_artists, album, duration)
+
+        self.tracks.append(new_track)
+        self.sort_library()
+        self.save_library()
+
+    # ---------------------------------
+    # Sorting rules (required by project)
+    # ---------------------------------
+    def sort_library(self):
+        self.tracks = self.merge_sort(self.tracks)
+
+    # Custom merge sort (no built-in sorting algorithms)
+    def merge_sort(self, arr):
+        if len(arr) <= 1:
+            return arr
+
+        mid = len(arr) // 2
+        left = self.merge_sort(arr[:mid])
+        right = self.merge_sort(arr[mid:])
+
+        return self.merge(left, right)
+
+    def merge(self, left, right):
+        result = []
+        i = j = 0
+
+        while i < len(left) and j < len(right):
+
+            if self.compare_tracks(left[i], right[j]):
+                result.append(left[i])
+                i += 1
+            else:
+                result.append(right[j])
+                j += 1
+
+        # Append leftovers
+        while i < len(left):
+            result.append(left[i])
+            i += 1
+
+        while j < len(right):
+            result.append(right[j])
+            j += 1
+
+        return result
+
+    # Comparison rules
+    def compare_tracks(self, a, b):
+        if a.title != b.title:
+            return a.title.lower() < b.title.lower()
+
+        if a.artist != b.artist:
+            return a.artist.lower() < b.artist.lower()
+
+        if a.album != b.album:
+            return a.album.lower() < b.album.lower()
+
+        return a.total_seconds < b.total_seconds
+
+    # ---------------------------------
+    # Save library to JSON
+    # ---------------------------------
+    def save_library(self):
+        data = [t.to_dict() for t in self.tracks]
+        with open(self.filename, "w") as f:
+            json.dump(data, f, indent=4)
+
+    # ---------------------------------
+    # Load library from JSON
+    # ---------------------------------
+    def load_library(self):
+        if not os.path.exists(self.filename):
+            self.tracks = []
+            return
+
+        with open(self.filename, "r") as f:
+            data = json.load(f)
+            self.tracks = [Track.from_dict(t) for t in data]
+
+        self.sort_library()
+
+    # ---------------------------------
+    # Search for track by title
+    # ---------------------------------
+    def search(self, title):
+        result = []
+        for t in self.tracks:
+            if title.lower() in t.title.lower():
+                result.append(t)
+        return result
+
+    # ---------------------------------
+    # Display all tracks
+    # ---------------------------------
+    def display(self):
+        if not self.tracks:
+            print("Music Library is empty.")
+            return
+
+        print("\n=== MUSIC LIBRARY ===")
+        for t in self.tracks:
+            artists = t.artist
+            if t.additional_artists:
+                artists += ", " + ", ".join(t.additional_artists)
+
+            print(f"{t.title} — {artists} ({t.duration}) | Album: {t.album}")
